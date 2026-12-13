@@ -1,0 +1,5 @@
+# Aether Quant AQ-Live - Linux Crontab Configuration
+# Edit with: crontab -e
+
+# Run AQ-Live H1/H4 Candle Evaluation 2 seconds after every H1 bar close (Mon-Fri)
+0 * * * 1-5 sleep 2 && /usr/bin/python3 /path/to/AQ-live/cron/run_candle_eval.py >> /path/to/AQ-live/logs/cron.log 2>&1

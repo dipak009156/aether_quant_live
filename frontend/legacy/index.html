@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aether-Quant // Dipp Institutional Cockpit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lightweight Charts 4.2.0 -->
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="aether-dark">
+  <div class="app-layout">
+
+    <!-- ====================================================================
+         LEFT SIDEBAR NAVIGATION
+         ==================================================================== -->
+    <aside class="app-sidebar">
+      <!-- Brand Header -->
+      <div class="sidebar-brand">
+        <div class="brand-gold-box">
+          <span class="gold-sign">$</span>
+        </div>
+        <div class="brand-text-block">
+          <span class="brand-title">AETHER-QUANT</span>
+          <span class="brand-subtitle">DIPP MASTER SYSTEM</span>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="sidebar-nav">
+        <button class="nav-item active" onclick="switchTab('dashboard')">
+          <span class="nav-icon">📊</span>
+          <span class="nav-label">Dashboard</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('journal')">
+          <span class="nav-icon">📒</span>
+          <span class="nav-label">Trade Journal</span>
+          <span class="nav-badge" id="journal-count-badge">0</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('strategy')">
+          <span class="nav-icon">📐</span>
+          <span class="nav-label">Strategy &amp; Rules</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('logs')">
+          <span class="nav-icon">💻</span>
+          <span class="nav-label">Terminal Logs</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('backtest')">
+          <span class="nav-icon">📈</span>
+          <span class="nav-label">Backtest Explorer</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Bottom Account Card -->
+      <div class="sidebar-account-card">
+        <div class="acc-card-top">
+          <span class="acc-badge">LIVE BROKER</span>
+          <span class="acc-server-name" id="sb-server">Exness-MT5Trial17</span>
+        </div>
+        <div class="acc-card-main">
+          <span class="acc-equity-label">ACCOUNT EQUITY</span>
+          <span class="acc-equity-val mono gold-text" id="sb-equity">$475.09</span>
+        </div>
+        <div class="acc-card-footer mono">
+          <span>LOGIN: <strong id="sb-login">464025821</strong></span>
+          <span class="text-emerald" id="sb-status-dot">● ONLINE</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ====================================================================
+         MAIN APP CONTENT AREA
+         ==================================================================== -->
+    <div class="app-main">
+      
+      <!-- Top Global Bar -->
+      <header class="top-app-bar">
+        <div class="top-bar-left">
+          <span class="system-status-indicator">
+            <span class="pulse-dot"></span>
+            <span id="top-status-text">SYSTEM ONLINE (M15 SYNC ACTIVE)</span>
+          </span>
+          <div class="macro-tag-pill" id="top-macro-pill">
+            <span class="lbl">MACRO:</span>
+            <span class="val gold-text" id="top-macro-val">BULLISH ALIGNED</span>
+          </div>
+        </div>
+
+        <div class="top-bar-right">
+          <div class="top-metric-pill">
+            <span class="lbl">PRE-FLIGHT</span>
+            <span class="val mono gold-text" id="top-preflight-countdown">--:--</span>
+          </div>
+          <div class="top-metric-pill">
+            <span class="lbl">NEXT M15 BAR</span>
+            <span class="val mono gold-text" id="countdown-val">--:--</span>
+          </div>
+          <div class="top-metric-pill">
+            <span class="lbl">UTC TIME</span>
+            <span class="val mono" id="utc-time-val">00:00:00</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Views Container -->
+      <div class="views-scroll-container">
+
+        <!-- ==================================================================
+             VIEW 1: MAIN DASHBOARD
+             ================================================================== -->
+        <section class="tab-view active" id="view-dashboard">
+          <div class="dashboard-content-stack">
+
+            <!-- 1. INSTITUTIONAL PRE-FLIGHT HEALTH CARDS (Scheduled at :14, :29, :44, :59 UTC) -->
+            <div class="preflight-audit-section">
+              <div class="section-title-bar">
+                <div class="st-left">
+                  <span class="st-icon">🩺</span>
+                  <span class="st-title">PRE-FLIGHT CONNECTIVITY &amp; INTEGRITY AUDIT</span>
+                  <span class="badge-tag gold-tag">SCHEDULED: :14, :29, :44, :59 UTC (60s BEFORE BAR CLOSE)</span>
+                </div>
+                <button class="btn-sm-action" onclick="runManualPreflight()">RUN AUDIT NOW ↻</button>
+              </div>
+
+              <div class="preflight-grid">
+                <!-- MT5 Card -->
+                <div class="pf-card" id="card-pf-mt5">
+                  <div class="pf-card-top">
+                    <span class="pf-card-title">MT5 BRIDGE CONNECTION</span>
+                    <span class="pf-status-badge status-ok" id="pf-mt5-badge">CONNECTED</span>
+                  </div>
+                  <div class="pf-metrics-row mono">
+                    <div class="pf-m">
+                      <span class="pf-k">PING LATENCY</span>
+                      <span class="pf-v text-emerald" id="pf-mt5-ping">0.1 ms</span>
+                    </div>
+                    <div class="pf-m">
+                      <span class="pf-k">TERMINAL BUILD</span>
+                      <span class="pf-v" id="pf-mt5-build">4410</span>
+                    </div>
+                  </div>
+                  <div class="pf-card-bottom mono">
+                    <span>LAST CHECK: <strong id="pf-mt5-last">--:--:-- UTC</strong></span>
+                    <span>NEXT: <strong class="gold-text" id="pf-mt5-next">xx:14 UTC</strong></span>
+                  </div>
+                </div>
+
+                <!-- Database / Storage Card -->
+                <div class="pf-card" id="card-pf-db">
+                  <div class="pf-card-top">
+                    <span class="pf-card-title">DATABASE &amp; STORAGE</span>
+                    <span class="pf-status-badge status-ok" id="pf-db-badge">HEALTHY</span>
+                  </div>
+                  <div class="pf-metrics-row mono">
+                    <div class="pf-m">
+                      <span class="pf-k">LEDGER SYNC</span>
+                      <span class="pf-v text-emerald" id="pf-db-rows">Verified</span>
+                    </div>
+                    <div class="pf-m">
+                      <span class="pf-k">WRITE INTEGRITY</span>
+                      <span class="pf-v text-cyan" id="pf-db-write">SYNCHRONOUS</span>
+                    </div>
+                  </div>
+                  <div class="pf-card-bottom mono">
+                    <span>STORAGE: <strong>CSV &amp; JSONL</strong></span>
+                    <span>INTEGRITY: <strong class="text-emerald">100% OK</strong></span>
+                  </div>
+                </div>
+
+                <!-- Backend Service Card -->
+                <div class="pf-card" id="card-pf-backend">
+                  <div class="pf-card-top">
+                    <span class="pf-card-title">BACKEND TRADING ENGINE</span>
+                    <span class="pf-status-badge status-ok" id="pf-backend-badge">ONLINE</span>
+                  </div>
+                  <div class="pf-metrics-row mono">
+                    <div class="pf-m">
+                      <span class="pf-k">UPTIME</span>
+                      <span class="pf-v text-emerald" id="pf-backend-uptime">--</span>
+                    </div>
+                    <div class="pf-m">
+                      <span class="pf-k">SCHEDULERS</span>
+                      <span class="pf-v text-purple">ACTIVE</span>
+                    </div>
+                  </div>
+                  <div class="pf-card-bottom mono">
+                    <span>CRON LOOP: <strong>:00:01, :15:01 UTC</strong></span>
+                    <span>TICK LOOP: <strong>50ms</strong></span>
+                  </div>
+                </div>
+
+                <!-- Market Feed Card -->
+                <div class="pf-card" id="card-pf-feed">
+                  <div class="pf-card-top">
+                    <span class="pf-card-title">MARKET FEED (XAUUSD)</span>
+                    <span class="pf-status-badge status-ok" id="pf-feed-badge">HEALTHY</span>
+                  </div>
+                  <div class="pf-metrics-row mono">
+                    <div class="pf-m">
+                      <span class="pf-k">LIVE SPREAD</span>
+                      <span class="pf-v gold-text" id="pf-feed-spread">$0.26</span>
+                    </div>
+                    <div class="pf-m">
+                      <span class="pf-k">INSTRUMENT</span>
+                      <span class="pf-v text-cyan" id="pf-feed-symbol">XAUUSDm</span>
+                    </div>
+                  </div>
+                  <div class="pf-card-bottom mono">
+                    <span>FEED STATUS: <strong class="text-emerald" id="pf-feed-state">TICK STREAMING</strong></span>
+                    <span>MAX SPREAD: <strong>$0.60</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. MT5 PROFILE & ACCOUNT DETAILS PANEL -->
+            <div class="panel-card profile-details-panel">
+              <div class="panel-card-header">
+                <div class="pch-left">
+                  <span class="gold-icon-badge">$</span>
+                  <span class="panel-title">MT5 BROKER PROFILE &amp; FINANCIAL POSITION</span>
+                </div>
+                <div class="pch-right">
+                  <span class="badge-tag gold-tag" id="profile-server-tag">Exness-MT5Trial17</span>
+                  <span class="badge-tag green-tag">LEVERAGE 1:2000</span>
+                </div>
+              </div>
+
+              <div class="account-profile-grid mono">
+                <div class="profile-box">
+                  <span class="pb-label">ACCOUNT LOGIN</span>
+                  <span class="pb-val" id="prof-login">464025821</span>
+                  <span class="pb-sub">Trial Netting/Hedge</span>
+                </div>
+                <div class="profile-box">
+                  <span class="pb-label">BALANCE</span>
+                  <span class="pb-val gold-text" id="prof-balance">$475.09</span>
+                  <span class="pb-sub">Base Currency: USD</span>
+                </div>
+                <div class="profile-box highlight-box">
+                  <span class="pb-label">ACCOUNT EQUITY</span>
+                  <span class="pb-val gold-text font-bold" id="prof-equity">$475.09</span>
+                  <span class="pb-sub text-emerald">100% Free Capital</span>
+                </div>
+                <div class="profile-box">
+                  <span class="pb-label">FREE MARGIN</span>
+                  <span class="pb-val" id="prof-free-margin">$475.09</span>
+                  <span class="pb-sub">Available to Trade</span>
+                </div>
+                <div class="profile-box">
+                  <span class="pb-label">MARGIN USED</span>
+                  <span class="pb-val" id="prof-margin-used">$0.00</span>
+                  <span class="pb-sub">Active Requirement</span>
+                </div>
+                <div class="profile-box">
+                  <span class="pb-label">MARGIN LEVEL</span>
+                  <span class="pb-val" id="prof-margin-level">---%</span>
+                  <span class="pb-sub">Liquidation Buffer</span>
+                </div>
+                <div class="profile-box">
+                  <span class="pb-label">FLOATING P&amp;L</span>
+                  <span class="pb-val" id="prof-floating-pnl">$0.00</span>
+                  <span class="pb-sub">Open Positions</span>
+                </div>
+                <div class="profile-box">
+                  <span class="pb-label">RISK PER TRADE</span>
+                  <span class="pb-val text-purple">1.0% (~$4.75)</span>
+                  <span class="pb-sub">Dual-Ticket Sizing</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. 15-MINUTE CANDLE EVALUATION AUDIT BLACK PANEL -->
+            <div class="panel-card eval-audit-panel">
+              <div class="panel-card-header black-header">
+                <div class="pch-left">
+                  <span class="terminal-prompt-char">&gt;</span>
+                  <span class="panel-title gold-text">15-MINUTE CANDLE EVALUATION AUDIT // CLOSED BAR DECISION ENGINE</span>
+                </div>
+                <div class="pch-right">
+                  <span class="eval-verdict-badge" id="eval-verdict-pill">NO_TRADE: NO_PULLBACK_TOUCH</span>
+                  <span class="mono text-muted" id="eval-cycle-time">2026-10-18 09:15:01 UTC</span>
+                </div>
+              </div>
+
+              <!-- Deep Black Terminal Body -->
+              <div class="eval-terminal-body">
+                
+                <!-- Evaluation Metrics Grid -->
+                <div class="eval-specs-grid mono">
+                  <!-- Col 1: Evaluated Bar OHLC -->
+                  <div class="eval-spec-col">
+                    <span class="esc-header">CLOSED M15 CANDLE</span>
+                    <div class="esc-row"><span>BAR TIME:</span> <strong id="eval-bar-time">--:-- UTC</strong></div>
+                    <div class="esc-row"><span>OPEN:</span> <strong id="eval-bar-open">4,165.20</strong></div>
+                    <div class="esc-row"><span>HIGH:</span> <strong id="eval-bar-high">4,167.40</strong></div>
+                    <div class="esc-row"><span>LOW:</span> <strong id="eval-bar-low">4,162.80</strong></div>
+                    <div class="esc-row"><span>CLOSE:</span> <strong id="eval-bar-close">4,166.10</strong></div>
+                  </div>
+
+                  <!-- Col 2: Indicators Matrix -->
+                  <div class="eval-spec-col">
+                    <span class="esc-header">TECHNICAL INDICATORS</span>
+                    <div class="esc-row"><span>EMA-20 (GOLD):</span> <strong class="gold-text" id="eval-ema20">4,163.50</strong></div>
+                    <div class="esc-row"><span>EMA-50 (PURPLE):</span> <strong class="text-purple" id="eval-ema50">4,158.20</strong></div>
+                    <div class="esc-row"><span>ATR-14 (RANGE):</span> <strong class="text-cyan" id="eval-atr">4.50</strong></div>
+                    <div class="esc-row"><span>STOP DISTANCE (R):</span> <strong class="text-rose" id="eval-stop-dist">$6.75</strong></div>
+                  </div>
+
+                  <!-- Col 3: Macro Alignment -->
+                  <div class="eval-spec-col">
+                    <span class="esc-header">MACRO ALIGNMENT</span>
+                    <div class="esc-row"><span>DAILY (D1) SLOPE:</span> <strong id="eval-d1-slope">+0.0340</strong></div>
+                    <div class="esc-row"><span>D1 TREND:</span> <strong class="text-emerald" id="eval-d1-trend">BULLISH</strong></div>
+                    <div class="esc-row"><span>4-HOUR (H4) EMA:</span> <strong class="text-emerald" id="eval-h4-trend">BULLISH</strong></div>
+                    <div class="esc-row"><span>OVERALL MACRO:</span> <strong class="gold-text" id="eval-macro-align">BULLISH ALIGNED</strong></div>
+                  </div>
+
+                  <!-- Col 4: Trigger Validation -->
+                  <div class="eval-spec-col">
+                    <span class="esc-header">M15 VALUE ZONE TRIGGER</span>
+                    <div class="esc-row"><span>PULLBACK TOUCH:</span> <strong id="eval-touch-state">NO (Low &gt; EMA20)</strong></div>
+                    <div class="esc-row"><span>CLOSE CONFIRM:</span> <strong id="eval-confirm-state">PENDING</strong></div>
+                    <div class="esc-row"><span>CALENDAR FILTER:</span> <strong class="text-emerald" id="eval-calendar-state">ACTIVE (MON-THU)</strong></div>
+                    <div class="esc-row"><span>ACTIVE TRADE:</span> <strong id="eval-active-state">NONE (READY)</strong></div>
+                  </div>
+                </div>
+
+                <!-- Verdict Console Banner -->
+                <div class="eval-console-box mono">
+                  <div class="ec-line gold-text" id="eval-console-headline">&gt; [EVALUATION VERDICT] NO_TRADE: Price did not pull back into value zone.</div>
+                  <div class="ec-line text-muted" id="eval-console-explanation">&gt; Detailed Explanation: Bullish Macro Aligned. Price low (4,162.80) remained above EMA-20 (4,163.50). Next evaluation scheduled at :30:01 UTC.</div>
+                </div>
+
+                <!-- Recent Evaluation Cycles History Drawer -->
+                <div class="eval-history-drawer">
+                  <div class="eh-header">
+                    <span class="mono text-muted">CHRONOLOGICAL AUDIT OF RECENT 15-MINUTE EVALUATIONS</span>
+                    <span class="badge-tag">LAST 10 CYCLES</span>
+                  </div>
+                  <div class="eh-table-wrap">
+                    <table class="data-table mono" id="eval-history-table">
+                      <thead>
+                        <tr>
+                          <th>TIMESTAMP (UTC)</th>
+                          <th>BAR TIME</th>
+                          <th>CLOSE</th>
+                          <th>EMA20</th>
+                          <th>MACRO</th>
+                          <th>DECISION</th>
+                          <th>REASON &amp; ACTION</th>
+                        </tr>
+                      </thead>
+                      <tbody id="eval-history-tbody">
+                        <tr><td colspan="7" class="text-muted text-center">Loading evaluation audit history...</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- 4. ACTIVE TRADE COCKPIT & LIVE CHART SPLIT -->
+            <div class="cockpit-split-row">
+              
+              <!-- Left: Big Candlestick Chart -->
+              <div class="chart-section-box">
+                <div class="chart-header-bar">
+                  <div class="symbol-strip">
+                    <span class="sym-title gold-text" id="chart-symbol">XAUUSDm</span>
+                    <span class="timeframe-badge">15M</span>
+                    <div class="quote-row mono">
+                      <span class="quote-bid">BID <strong id="top-bid">4,165.15</strong></span>
+                      <span class="quote-ask">ASK <strong id="top-ask">4,165.41</strong></span>
+                      <span class="quote-spread">SPREAD <strong id="top-spread">$0.26</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="chart-legend mono">
+                    <span class="legend-item"><span class="legend-dot gold-dot"></span>EMA20: <strong id="chart-ema20">4,163.80</strong></span>
+                    <span class="legend-item"><span class="legend-dot purple-dot"></span>EMA50: <strong id="chart-ema50">4,158.40</strong></span>
+                    <span class="legend-item"><span class="legend-dot cyan-dot"></span>ATR14: <strong id="chart-atr">4.50</strong></span>
+                  </div>
+                </div>
+
+                <div class="chart-canvas-box">
+                  <div id="lightweight-chart-container"></div>
+                </div>
+              </div>
+
+              <!-- Right: Active Trade Card & Quick Controls -->
+              <aside class="active-trade-sidebar">
+                
+                <div class="panel-card position-card">
+                  <div class="panel-card-header">
+                    <span class="panel-title">ACTIVE TRADE MATRIX</span>
+                    <span class="state-pill state-idle" id="active-state-badge">NO ACTIVE TRADE</span>
+                  </div>
+
+                  <!-- When Position is Active -->
+                  <div class="position-active-content" id="pos-active-section" style="display: none;">
+                    <div class="pos-top-banner">
+                      <div class="dir-badge" id="pos-dir-stamp">BUY</div>
+                      <div class="floating-pnl-stack">
+                        <span class="fpnl-label">FLOATING RETURN</span>
+                        <span class="fpnl-val mono gold-text" id="floating-r-val">+0.00 R</span>
+                      </div>
+                    </div>
+
+                    <div class="trade-specs-grid mono">
+                      <div class="spec-cell">
+                        <span class="spec-label">ENTRY PRICE</span>
+                        <span class="spec-val" id="matrix-entry">4,165.40</span>
+                      </div>
+                      <div class="spec-cell">
+                        <span class="spec-label">STOP LOSS</span>
+                        <span class="spec-val text-rose" id="matrix-sl">4,160.40</span>
+                      </div>
+                      <div class="spec-cell">
+                        <span class="spec-label">RISK UNIT (R)</span>
+                        <span class="spec-val" id="matrix-risk">$5.00</span>
+                      </div>
+                      <div class="spec-cell">
+                        <span class="spec-label">TOTAL VOLUME</span>
+                        <span class="spec-val" id="matrix-lots">0.02 Lots</span>
+                      </div>
+                    </div>
+
+                    <div class="dual-tickets-box">
+                      <div class="ticket-row" id="card-ticket-a">
+                        <div class="t-top">
+                          <span class="t-id">TICKET A (50% LOT)</span>
+                          <span class="t-status text-cyan" id="badge-ticket-a">TARGET 1</span>
+                        </div>
+                        <div class="t-target-line mono">
+                          <span>TP1 (+1.0R):</span>
+                          <strong class="gold-text" id="val-ticket-a-tp">4,170.40</strong>
+                        </div>
+                        <div class="t-explanation">Banks +0.50R profit &amp; moves Ticket B to Break-Even</div>
+                      </div>
+
+                      <div class="ticket-row" id="card-ticket-b">
+                        <div class="t-top">
+                          <span class="t-id">TICKET B (50% RUNNER)</span>
+                          <span class="t-status text-purple" id="badge-ticket-b">TARGET 2</span>
+                        </div>
+                        <div class="t-target-line mono">
+                          <span>TP2 (+2.5R):</span>
+                          <strong class="text-purple" id="val-ticket-b-tp">4,177.90</strong>
+                        </div>
+                        <div class="t-explanation">Rides to +1.25R (+1.75R Total) with zero risk once BE is armed</div>
+                      </div>
+                    </div>
+
+                    <button class="btn-emergency-close" onclick="forceEmergencyClose()">🛑 CLOSE TRADE AT MARKET</button>
+                  </div>
+
+                  <!-- When Idle -->
+                  <div class="position-idle-content" id="pos-idle-section">
+                    <div class="radar-visual">
+                      <div class="radar-ring r1"></div>
+                      <div class="radar-ring r2"></div>
+                      <div class="radar-sweep"></div>
+                      <div class="radar-symbol gold-text">$</div>
+                    </div>
+                    <div class="idle-text-block">
+                      <span class="idle-headline gold-text">SCANNING FOR M15 PULLBACK</span>
+                      <p class="idle-paragraph">Waiting for M15 candle to pull into EMA-20/50 value zone with confirmation close. All trades executed automatically.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Test Controls -->
+                <div class="panel-card actions-card">
+                  <div class="panel-card-header">
+                    <span class="panel-title">INTERACTIVE TEST &amp; AUDIT</span>
+                    <span class="badge-tag gold-tag">INSTANT</span>
+                  </div>
+                  <div class="button-action-stack">
+                    <button class="btn-gold-action" onclick="triggerScanNow()">
+                      <span>⚡</span> RUN INSTANT CANDLE SCAN
+                    </button>
+                    <button class="btn-outline-action" onclick="testOrderValidation()">
+                      <span>🧪</span> TEST 0.01 BROKER ORDER (SL &amp; TP)
+                    </button>
+                  </div>
+                </div>
+
+              </aside>
+
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 2: TRADE JOURNAL (ONLY TAKEN TRADES: WINS & LOSSES)
+             ================================================================== -->
+        <section class="tab-view" id="view-journal">
+          <div class="journal-layout-container">
+            <div class="journal-header-row">
+              <div class="j-left">
+                <h2 class="gold-text">TAKEN TRADES JOURNAL // AUDIT LEDGER</h2>
+                <p class="text-muted">History of all actual orders executed on MetaTrader 5. Displays completed Wins, Losses, and Break-Evens.</p>
+              </div>
+              <div class="j-right">
+                <div class="journal-filter-pills">
+                  <button class="j-pill active" onclick="setJournalFilter('ALL')">ALL TAKEN (<span id="jf-all-count">0</span>)</button>
+                  <button class="j-pill" onclick="setJournalFilter('WINS')">WINS (<span id="jf-win-count">0</span>)</button>
+                  <button class="j-pill" onclick="setJournalFilter('LOSSES')">LOSSES (<span id="jf-loss-count">0</span>)</button>
+                  <button class="j-pill" onclick="setJournalFilter('BE')">BREAK-EVEN (<span id="jf-be-count">0</span>)</button>
+                </div>
+                <button class="btn-outline-action" onclick="exportLedgerCSV()">DOWNLOAD CSV ⤓</button>
+              </div>
+            </div>
+
+            <!-- Summary Cards for Journal -->
+            <div class="journal-stats-grid mono">
+              <div class="j-stat-box">
+                <span class="js-lbl">TOTAL TAKEN TRADES</span>
+                <span class="js-val" id="js-total-trades">0</span>
+              </div>
+              <div class="j-stat-box">
+                <span class="js-lbl">ACTUAL WIN RATE</span>
+                <span class="js-val text-emerald" id="js-win-rate">0.0%</span>
+              </div>
+              <div class="j-stat-box">
+                <span class="js-lbl">NET R-MULTIPLE</span>
+                <span class="js-val gold-text" id="js-net-r">+0.00 R</span>
+              </div>
+              <div class="j-stat-box">
+                <span class="js-lbl">REALIZED P&amp;L (USD)</span>
+                <span class="js-val" id="js-net-usd">$0.00</span>
+              </div>
+            </div>
+
+            <div class="panel-card journal-table-card">
+              <div class="table-scroll">
+                <table class="data-table mono" id="journal-table">
+                  <thead>
+                    <tr>
+                      <th>TRADE ID</th>
+                      <th>DIRECTION</th>
+                      <th>ENTRY TIMESTAMP</th>
+                      <th>ENTRY PRICE</th>
+                      <th>EXIT PRICE</th>
+                      <th>OUTCOME / REASON</th>
+                      <th>NET R</th>
+                      <th>REALIZED P&amp;L</th>
+                      <th>HOLD TIME</th>
+                    </tr>
+                  </thead>
+                  <tbody id="journal-tbody">
+                    <tr><td colspan="9" class="text-center text-muted">No taken trades yet in this live session.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 3: STRATEGY & RULES
+             ================================================================== -->
+        <section class="tab-view" id="view-strategy">
+          <div class="strategy-layout">
+            <div class="strategy-header">
+              <h2 class="gold-text">AETHER TREND PULLBACK (#2356) // RULES &amp; LOGIC</h2>
+              <p class="text-muted">Strict mathematical rule specification. Zero lookahead guaranteed at every level.</p>
+            </div>
+
+            <div class="rules-cards-grid">
+              
+              <div class="panel-card rule-box">
+                <div class="rule-icon gold-text">1</div>
+                <div class="rule-body">
+                  <h3>Macro Direction Filter (Dual D1 + H4)</h3>
+                  <p>Evaluated strictly on <strong>closed candles</strong>:</p>
+                  <ul>
+                    <li><strong>Daily (D1):</strong> 20 EMA slope &gt; 0 = Bullish, &lt; 0 = Bearish.</li>
+                    <li><strong>4-Hour (H4):</strong> 20 EMA &gt; 50 EMA = Bullish, 20 EMA &lt; 50 EMA = Bearish.</li>
+                    <li><strong>Alignment:</strong> Only BUY if both are Bullish. Only SELL if both are Bearish. Mixed = FLAT.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="panel-card rule-box">
+                <div class="rule-icon gold-text">2</div>
+                <div class="rule-body">
+                  <h3>Calendar Filter (Mon-Thu Only)</h3>
+                  <p>New entries allowed <strong>Monday through Thursday strictly</strong>.</p>
+                  <ul>
+                    <li><strong>Friday Blackout:</strong> No new trades on Friday to eliminate Sunday opening gap slippage and weekend news volatility.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="panel-card rule-box">
+                <div class="rule-icon gold-text">3</div>
+                <div class="rule-body">
+                  <h3>15-Minute Entry Trigger (Value Zone)</h3>
+                  <p>On closed M15 candle:</p>
+                  <ul>
+                    <li><strong>BUY:</strong> Low touches/dips into EMA-20 value zone (low &le; EMA-20) and closes back above both EMA-20 and EMA-50.</li>
+                    <li><strong>SELL:</strong> High rallies into EMA-20 value zone (high &ge; EMA-20) and closes back below both EMA-20 and EMA-50.</li>
+                    <li><strong>Execution:</strong> Enter at the <strong>Open of the next candle</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="panel-card rule-box">
+                <div class="rule-icon gold-text">4</div>
+                <div class="rule-body">
+                  <h3>Risk &amp; Dual-Ticket Partial Targets</h3>
+                  <p>Dual split orders executed simultaneously:</p>
+                  <ul>
+                    <li><strong>Hard Stop Loss:</strong> $1.5 \times \text{ATR}_{14}$ (minimum $1.50 / 15-pip floor).</li>
+                    <li><strong>Ticket A (50% Lot):</strong> TP1 at <strong>+1.0R</strong> (banks +0.50R profit &amp; moves Ticket B to BE).</li>
+                    <li><strong>Ticket B (50% Lot):</strong> TP2 at <strong>+2.5R</strong> (rides to +1.25R, making +1.75R total).</li>
+                    <li><strong>Time Stop:</strong> 24-Hour (1,440 mins) expiration.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="panel-card rule-box">
+                <div class="rule-icon gold-text">5</div>
+                <div class="rule-body">
+                  <h3>Pre-Flight Audit &amp; Missed Trade Policy</h3>
+                  <p>Connectivity check at :14, :29, :44, :59 UTC. Missed trade policy on restart:</p>
+                  <ul>
+                    <li><strong>Pre-Flight Check:</strong> 60s before bar close verifies MT5 ping, database sync, and market spread.</li>
+                    <li><strong>Tolerance Window:</strong> If started within 180s of bar open, checks drift &le; 0.15R for late entry.</li>
+                    <li><strong>No Chase:</strong> If price moved &gt; 0.15R, entry is aborted to preserve statistical edge.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="panel-card rule-box">
+                <div class="rule-icon gold-text">6</div>
+                <div class="rule-body">
+                  <h3>Zero Lookahead &amp; Pessimistic Collision</h3>
+                  <p>Backtest integrity verification:</p>
+                  <ul>
+                    <li><strong>No Candle Peeking:</strong> All indicators use candles closed prior to decision timestamp.</li>
+                    <li><strong>SL Checked FIRST:</strong> If a candle touches both SL and TP, it is recorded strictly as a LOSS.</li>
+                    <li><strong>Real Spreads:</strong> Raw broker spreads + 0.5 pip slippage on all fills.</li>
+                  </ul>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 4: TERMINAL LOGS
+             ================================================================== -->
+        <section class="tab-view" id="view-logs">
+          <div class="logs-layout">
+            <div class="terminal-toolbar">
+              <div class="tt-left">
+                <span class="gold-text mono">root@aether-quant-dipp:~$</span>
+                <span class="tt-title">SYSTEM EVENT STREAM &amp; EXECUTION LOGS</span>
+              </div>
+              <div class="tt-right">
+                <button class="t-btn active" onclick="setLogFilter('ALL')">ALL</button>
+                <button class="t-btn" onclick="setLogFilter('ORDERS')">ORDERS</button>
+                <button class="t-btn" onclick="setLogFilter('CRON')">CRON</button>
+                <button class="t-btn" onclick="setLogFilter('MT5')">MT5</button>
+                <button class="t-btn clear" onclick="clearLogs()">CLEAR CONSOLE</button>
+              </div>
+            </div>
+
+            <div class="full-terminal-body mono" id="full-terminal-stream">
+              <div class="t-line text-muted">[INIT] Dipp Institutional Trading Terminal Online.</div>
+              <div class="t-line text-emerald">[MT5] Bridge Connected: Exness-MT5Trial17 | Account: 464025821.</div>
+              <div class="t-line text-cyan">[INSTRUMENT] Selected XAUUSDm (Spot Gold). Digits: 3 | Point: 0.001.</div>
+              <div class="t-line text-gold">[PRE-FLIGHT] Audit loop armed at :14, :29, :44, :59 UTC.</div>
+              <div class="t-line text-emerald">[CRON] Candle Synchronization armed at :00:01, :15:01, :30:01, :45:01 UTC.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================================================================
+             VIEW 5: BACKTEST EXPLORER
+             ================================================================== -->
+        <section class="tab-view" id="view-backtest">
+          <div class="backtest-layout">
+            <div class="oof-master-banner">
+              <div class="banner-title-col">
+                <span class="banner-badge">OUT-OF-FOLD AUDIT</span>
+                <h2 class="banner-heading">XAUUSD Aether Trend Pullback (#2356)</h2>
+                <span class="banner-subtext">5 Full Years Tested (2022–2026) | Strict Out-of-Fold Test (2024–2026) | Zero Candle Peeking | SL-First Collision</span>
+              </div>
+              <div class="banner-stats-grid mono">
+                <div class="b-box">
+                  <span class="b-tag">TOTAL OOF TRADES</span>
+                  <span class="b-val" id="bt-oof-trades">603</span>
+                  <span class="b-note">~18.3 trades / month</span>
+                </div>
+                <div class="b-box">
+                  <span class="b-tag">WIN RATE</span>
+                  <span class="b-val text-emerald" id="bt-oof-wr">55.06%</span>
+                  <span class="b-note">+6.93% Statistical Edge</span>
+                </div>
+                <div class="b-box">
+                  <span class="b-tag">NET REALIZED RETURN</span>
+                  <span class="b-val gold-text" id="bt-oof-r">+86.21 R</span>
+                  <span class="b-note">5-Year: +93.67 R</span>
+                </div>
+                <div class="b-box">
+                  <span class="b-tag">PROFIT FACTOR</span>
+                  <span class="b-val text-purple" id="bt-oof-pf">1.32</span>
+                  <span class="b-note">10/11 OOF Qtrs Profitable</span>
+                </div>
+                <div class="b-box">
+                  <span class="b-tag">MAX DRAWDOWN</span>
+                  <span class="b-val text-rose" id="bt-oof-dd">-11.13 R</span>
+                  <span class="b-note">Strict Stop-First Check</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="backtest-content-split">
+              <!-- Annual Table -->
+              <div class="panel-card table-card">
+                <div class="panel-card-header">
+                  <span class="panel-title">ANNUAL PERFORMANCE AUDIT (2022–2026)</span>
+                  <button class="btn-table-action" onclick="runBacktestCLI()">RERUN BACKTEST ↻</button>
+                </div>
+                <div class="table-scroll">
+                  <table class="data-table mono" id="annual-table">
+                    <thead>
+                      <tr>
+                        <th>YEAR</th>
+                        <th>TRADES</th>
+                        <th>WINS</th>
+                        <th>LOSSES</th>
+                        <th>WIN RATE</th>
+                        <th>NET R</th>
+                        <th>PROFIT FACTOR</th>
+                        <th>MAX DRAWDOWN</th>
+                      </tr>
+                    </thead>
+                    <tbody id="annual-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Custom Quarters Grid -->
+              <div class="panel-card table-card">
+                <div class="panel-card-header">
+                  <span class="panel-title">CUSTOM QUARTERS BREAKDOWN</span>
+                  <span class="badge-tag gold-tag">Q4=NOV-JAN | Q1=FEB-APR | Q2=MAY-JUL | Q3=AUG-OCT</span>
+                </div>
+                <div class="table-scroll">
+                  <table class="data-table mono" id="quarterly-table">
+                    <thead>
+                      <tr>
+                        <th>QUARTER</th>
+                        <th>TRADES</th>
+                        <th>WIN RATE</th>
+                        <th>TOTAL NET R</th>
+                        <th>PROFIT FACTOR</th>
+                        <th>MAX DRAWDOWN</th>
+                        <th>STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody id="quarterly-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Monthly Trade Volume Card -->
+            <div class="panel-card monthly-volume-card">
+              <div class="panel-card-header">
+                <span class="panel-title">MONTHLY TRADE DISTRIBUTION (HOW OFTEN DOES IT TRADE?)</span>
+                <span class="badge-tag green-tag">AVERAGE: ~18 TRADES/MONTH (1 TO 2 PER TRADING DAY)</span>
+              </div>
+              <div class="monthly-bars-grid mono" id="monthly-bars-container"></div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
