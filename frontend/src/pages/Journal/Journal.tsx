@@ -11,13 +11,18 @@ interface JournalProps {
 const RESET_KEY = 'aq_live_journal_reset_at'
 
 export const Journal: React.FC<JournalProps> = ({ trades, onExportCSV }) => {
-  const [filter, setFilter] = useState<'ALL' | 'WINS' | 'LOSSES'>('ALL')
+  const [filter, setFilter] = useState<'ALL' | 'WINS' | 'BE' | 'LOSSES'>('ALL')
   const [search, setSearch] = useState('')
   const [confirmReset, setConfirmReset] = useState(false)
   const [, setResetTick] = useState(0)
 
   const storedReset = localStorage.getItem(RESET_KEY)
   const resetAt: Date | null = storedReset ? new Date(storedReset) : null
+
+  const isBeTrade = (t: TradeRecord) => {
+    const reason = (t.exit_reason || '').trim().toUpperCase()
+    return reason === 'BE' || reason.startsWith('BE_') || (Number(t.realized_r) || 0) === 0
+  }
 
   const sortedTrades = trades
     .slice()
@@ -26,8 +31,9 @@ export const Journal: React.FC<JournalProps> = ({ trades, onExportCSV }) => {
   const activeTrades = resetAt
     ? sortedTrades.filter((t) => new Date(t.entry_time || 0) >= resetAt)
     : sortedTrades
-  const activeWins = activeTrades.filter((t) => (t.realized_r || 0) > 0)
-  const activeLosses = activeTrades.filter((t) => (t.realized_r || 0) < 0)
+  const activeBes = activeTrades.filter((t) => isBeTrade(t))
+  const activeWins = activeTrades.filter((t) => !isBeTrade(t) && (t.realized_r || 0) > 0)
+  const activeLosses = activeTrades.filter((t) => !isBeTrade(t) && (t.realized_r || 0) < 0)
 
   const totalTaken = activeTrades.length
   const winRate = totalTaken > 0 ? safeFixed((activeWins.length / totalTaken) * 100, 1, '0.0') : '0.0'
@@ -37,8 +43,9 @@ export const Journal: React.FC<JournalProps> = ({ trades, onExportCSV }) => {
   const netUsd = safeFixed(netUsdNum, 2, '0.00')
 
   let displayed = sortedTrades
-  if (filter === 'WINS') displayed = sortedTrades.filter((t) => (t.realized_r || 0) > 0)
-  if (filter === 'LOSSES') displayed = sortedTrades.filter((t) => (t.realized_r || 0) < 0)
+  if (filter === 'WINS') displayed = sortedTrades.filter((t) => !isBeTrade(t) && (t.realized_r || 0) > 0)
+  if (filter === 'BE') displayed = sortedTrades.filter((t) => isBeTrade(t))
+  if (filter === 'LOSSES') displayed = sortedTrades.filter((t) => !isBeTrade(t) && (t.realized_r || 0) < 0)
   if (search.trim()) {
     const q = search.toLowerCase()
     displayed = displayed.filter(
@@ -132,6 +139,14 @@ export const Journal: React.FC<JournalProps> = ({ trades, onExportCSV }) => {
               }`}
             >
               WINS ({activeWins.length})
+            </button>
+            <button
+              onClick={() => setFilter('BE')}
+              className={`px-3 py-1 rounded text-xs font-mono font-semibold transition-all cursor-pointer ${
+                filter === 'BE' ? 'bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/20' : 'text-text-muted hover:text-text'
+              }`}
+            >
+              BE ({activeBes.length})
             </button>
             <button
               onClick={() => setFilter('LOSSES')}
@@ -246,9 +261,10 @@ export const Journal: React.FC<JournalProps> = ({ trades, onExportCSV }) => {
                     const isPreReset = resetAt !== null && entryDate !== null && entryDate < resetAt
                     const rVal = Number(t.realized_r) || 0
                     const pnlVal = Number(t.realized_pnl_usd) || 0
-                    const isWin = rVal > 0
-                    const isLoss = rVal < 0
-                    const rColor = isWin ? 'text-primary font-bold' : isLoss ? 'text-danger font-bold' : 'text-text-muted font-bold'
+                    const isBe = isBeTrade(t)
+                    const isWin = !isBe && rVal > 0
+                    const isLoss = !isBe && rVal < 0
+                    const rColor = isWin ? 'text-primary font-bold' : isBe ? 'text-[#D4AF37] font-bold' : isLoss ? 'text-danger font-bold' : 'text-text-muted font-bold'
                     const exitPx = Number(t.exit_price || 0)
 
                     return (

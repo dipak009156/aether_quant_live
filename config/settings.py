@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 from pydantic import BaseModel, ConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -131,6 +131,7 @@ class Settings(BaseModel):
     MT5_SERVER: str = ""
     MT5_MAGIC: int = 430043
     MT5_SLIPPAGE_POINTS: int = 50
+    MT5_SERVER_UTC_OFFSET_HOURS: Optional[float] = None  # None = auto-detect from live ticks/bars
 
     # Loop Timings
     TICK_MONITOR_INTERVAL_MS: int = 50
@@ -207,6 +208,11 @@ def get_settings() -> Settings:
         MT5_PATH=os.getenv("MT5_PATH", ""),
         MT5_MAGIC=int(os.getenv("MT5_MAGIC", "430043")),
         MT5_SLIPPAGE_POINTS=int(os.getenv("MT5_SLIPPAGE_POINTS", "50")),
+        MT5_SERVER_UTC_OFFSET_HOURS=(
+            float(os.getenv("MT5_SERVER_UTC_OFFSET_HOURS"))
+            if os.getenv("MT5_SERVER_UTC_OFFSET_HOURS", "").strip() != ""
+            else None
+        ),
         TICK_MONITOR_INTERVAL_MS=int(os.getenv("TICK_MONITOR_INTERVAL_MS", "50")),
         CANDLE_SYNC_OFFSET_SEC=float(os.getenv("CANDLE_SYNC_OFFSET_SEC", "1.5")),
         TELEGRAM_ENABLED=os.getenv("TELEGRAM_ENABLED", "true").lower() in ("true", "1", "yes"),

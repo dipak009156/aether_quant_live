@@ -34,6 +34,9 @@ class MT5Client:
         self.is_simulated = not MT5_AVAILABLE
         self.account_info: Dict[str, Any] = {}
         self.symbol_info: Dict[str, Any] = {}
+        self._detected_offset_sec: int = 0
+        self._offset_verified: bool = False
+        self._offset_warned: bool = False
         
         # Strictly AQ-Live timeframes (H1/H4 entries + D1 macro context)
         if MT5_AVAILABLE:
@@ -183,6 +186,65 @@ class MT5Client:
         spread = ask - bid
         return bid, ask, spread
 
+    def get_server_utc_offset_sec(self, symbol: Optional[str] = None) -> int:
+        """
+        Returns broker server UTC offset in seconds (e.g., +7200 for UTC+2).
+        Uses explicit MT5_SERVER_UTC_OFFSET_HOURS if configured; otherwise auto-detects
+        safely during active weekday trading when live ticks match the current hour.
+        """
+        explicit = getattr(self.settings, "MT5_SERVER_UTC_OFFSET_HOURS", None)
+        if explicit is not None:
+            return int(round(float(explicit) * 3600))
+        if self.is_simulated or not MT5_AVAILABLE:
+            return 0
+
+        sym = symbol or self.settings.SYMBOL
+        try:
+            now_epoch = time.time()
+            now_utc = datetime.fromtimestamp(now_epoch, tz=timezone.utc)
+            wd, hr = now_utc.weekday(), now_utc.hour
+            market_open_window = (wd < 4) or (wd == 4 and hr < 21) or (wd == 6 and hr >= 23)
+            if not market_open_window:
+                return self._detected_offset_sec
+
+            tick = mt5.symbol_info_tick(sym)
+            bar0 = mt5.copy_rates_from_pos(sym, mt5.TIMEFRAME_H1, 0, 1)
+            tick_time = int(getattr(tick, "time", 0) or 0) if tick is not None else 0
+            if (tick is None or tick_time <= 0) and not self._offset_verified:
+                try:
+                    mt5.symbol_select(sym, True)
+                except Exception:
+                    pass
+                time.sleep(0.1)
+                tick = mt5.symbol_info_tick(sym)
+                bar0 = mt5.copy_rates_from_pos(sym, mt5.TIMEFRAME_H1, 0, 1)
+                tick_time = int(getattr(tick, "time", 0) or 0) if tick is not None else 0
+            if tick is None or tick_time <= 0 or bar0 is None or len(bar0) == 0:
+                if (not self._offset_verified) and (not self._offset_warned):
+                    self._offset_warned = True
+                    logger.warning(
+                        f"MT5 server UTC offset pending tick/bar sync (tick_time={tick_time}); "
+                        f"holding offset={self._detected_offset_sec}s"
+                    )
+                return self._detected_offset_sec
+
+            bar0_time = int(bar0[0]["time"])
+            if not (-300 <= (tick_time - bar0_time) < 3900):
+                return self._detected_offset_sec
+
+            utc_hour_floor = (int(now_epoch) // 3600) * 3600
+            cand_offset = int(round((bar0_time - utc_hour_floor) / 1800.0) * 1800)
+            if (-12 * 3600 <= cand_offset <= 14 * 3600) and abs(tick_time - (now_epoch + cand_offset)) <= 300.0:
+                if (not self._offset_verified) or (cand_offset != self._detected_offset_sec):
+                    self._detected_offset_sec = cand_offset
+                    self._offset_verified = True
+                    self._offset_warned = False
+                    logger.info(f"Detected MT5 server UTC offset: {cand_offset / 3600.0:+.1f}h ({cand_offset}s)")
+        except Exception as e:
+            logger.debug(f"Server UTC offset detection skipped: {e}")
+
+        return self._detected_offset_sec
+
     def get_rates(
         self,
         timeframe_str: str,
@@ -232,8 +294,9 @@ class MT5Client:
             logger.error(f"Failed to fetch rates for {sym} {timeframe_str}: {mt5.last_error()}")
             return pd.DataFrame()
 
+        offset_sec = self.get_server_utc_offset_sec(sym)
         df = pd.DataFrame(rates)
-        df['time'] = pd.to_datetime(df['time'], unit='s', utc=True)
+        df['time'] = pd.to_datetime(df['time'].astype(np.int64) - offset_sec, unit='s', utc=True)
         df['close_time'] = df['time'] + delta
         sym_info = mt5.symbol_info(sym)
         point = float(getattr(sym_info, "point", 0.01) or 0.01) if sym_info else 0.01

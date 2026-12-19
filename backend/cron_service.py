@@ -171,6 +171,8 @@ class CronOrchestrator:
         required_tfs = ["H1", "H4", "D1"]
         fresh_tfs: set[str] = set()
         h1_df: Optional[pd.DataFrame] = None
+        h1_bar_close: Optional[datetime] = None
+        h1_age_sec: float = 0.0
 
         for tf in required_tfs:
             n_bars = 800 if tf == "H1" else (500 if tf == "H4" else 120)
@@ -188,13 +190,14 @@ class CronOrchestrator:
                     if getattr(last_bar_open, "tzinfo", None) is None:
                         last_bar_open = last_bar_open.replace(tzinfo=timezone.utc)
                     bar_close = last_bar_open + timedelta(minutes=60)
+                    h1_bar_close = bar_close
+                    h1_age_sec = (now_utc - bar_close).total_seconds()
                     is_unseen = self._last_seen_bar.get("H1") != last_bar_open
                     self._last_seen_bar["H1"] = last_bar_open
                     if (not only_newly_closed) or self.client.is_simulated:
                         fresh_tfs.add("H1")
                     else:
-                        age_sec = (now_utc - bar_close).total_seconds()
-                        if is_unseen and -30.0 <= age_sec <= 310.0:
+                        if is_unseen and -30.0 <= h1_age_sec <= 310.0:
                             fresh_tfs.add("H1")
                 elif tf == "H4":
                     last_h4_open = (
@@ -233,12 +236,29 @@ class CronOrchestrator:
                     current_ask=ask,
                 )
 
-        diagnostics = self.strategy.get_market_diagnostics(mtf_features, current_spread, now_utc=now_utc)
-        candidate_signals = self.strategy.evaluate_live_candle_signals(
-            mtf_features,
-            current_spread,
-            now_utc=now_utc,
-            active_tfs=fresh_tfs if only_newly_closed else None,
+        stale_live_manual = (not self.client.is_simulated) and (not only_newly_closed) and (h1_bar_close is not None) and (h1_age_sec > 310.0)
+        stale_live_cron = (not self.client.is_simulated) and only_newly_closed and (not fresh_tfs) and (h1_bar_close is not None)
+        is_stale_or_diag = stale_live_manual or stale_live_cron
+        eval_dt_for_diag = h1_bar_close if (h1_bar_close is not None and not self.client.is_simulated) else now_utc
+        diagnostics = self.strategy.get_market_diagnostics(mtf_features, current_spread, now_utc=eval_dt_for_diag)
+        if is_stale_or_diag and isinstance(diagnostics, dict) and diagnostics.get("strategies"):
+            stale_tag = (
+                f"STALE_BAR ({max(0, int(h1_age_sec // 60))}m)"
+                if (stale_live_manual or h1_age_sec > 310.0)
+                else "ALREADY_EVALUATED"
+            )
+            for st_row in diagnostics["strategies"]:
+                if st_row.get("status") == "READY":
+                    st_row["status"] = stale_tag
+        candidate_signals = (
+            []
+            if is_stale_or_diag
+            else self.strategy.evaluate_live_candle_signals(
+                mtf_features,
+                current_spread,
+                now_utc=eval_dt_for_diag,
+                active_tfs=fresh_tfs if only_newly_closed else None,
+            )
         )
 
         eval_record: Dict[str, Any] = {
@@ -281,9 +301,21 @@ class CronOrchestrator:
             "executed_signal": None,
             "executed_signals": [],
             "rejected_reasons": {},
-            "decision": "NO_SIGNAL" if not candidate_signals else "EVALUATING",
-            "reason_code": "NO_TRIGGER" if not candidate_signals else "",
-            "reason_detail": "No AQ-Live setup qualified on closed H1/H4 bar" if not candidate_signals else "",
+            "decision": (
+                "DIAGNOSTIC_ONLY"
+                if is_stale_or_diag
+                else ("NO_SIGNAL" if not candidate_signals else "EVALUATING")
+            ),
+            "reason_code": (
+                "STALE_BAR_NO_EXECUTION"
+                if is_stale_or_diag
+                else ("NO_TRIGGER" if not candidate_signals else "")
+            ),
+            "reason_detail": (
+                f"Last H1 bar closed {max(0, int(h1_age_sec // 60))}m ago — diagnostics refreshed without stale execution"
+                if is_stale_or_diag
+                else ("No AQ-Live setup qualified on closed H1/H4 bar" if not candidate_signals else "")
+            ),
         }
 
         executed_sig: Optional[TradeSignal] = None

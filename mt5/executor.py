@@ -155,11 +155,46 @@ class MT5Executor:
                     fill_price = getattr(res, "price", 0.0) or 0.0
                     if fill_price <= 0.0:
                         fill_price = price_val if price_val > 0.0 else float(signal.entry_price)
+                    final_sl, final_tp = sl_val, tp_val
+                    tick_eps = 10.0 ** (-digits)
+                    if (
+                        float(signal.stop_dist_usd) > 0.0
+                        and float(signal.tp_r_mult) > 0.0
+                        and abs(fill_price - price_val) >= tick_eps
+                    ):
+                        adj_sl = round(
+                            (fill_price - float(signal.stop_dist_usd))
+                            if is_buy
+                            else (fill_price + float(signal.stop_dist_usd)),
+                            digits,
+                        )
+                        adj_tp = round(
+                            (fill_price + float(signal.stop_dist_usd) * float(signal.tp_r_mult))
+                            if is_buy
+                            else (fill_price - float(signal.stop_dist_usd) * float(signal.tp_r_mult)),
+                            digits,
+                        )
+                        sltp_req = {
+                            "action": mt5.TRADE_ACTION_SLTP,
+                            "position": ticket_id,
+                            "symbol": symbol,
+                            "sl": adj_sl,
+                            "tp": adj_tp,
+                        }
+                        sltp_res = mt5.order_send(sltp_req)
+                        if sltp_res is not None and sltp_res.retcode == mt5.TRADE_RETCODE_DONE:
+                            final_sl, final_tp = adj_sl, adj_tp
+                        else:
+                            sltp_rc = getattr(sltp_res, "retcode", "NO_RESPONSE")
+                            logger.warning(
+                                f"Post-fill SL/TP alignment skipped for Ticket #{ticket_id} (retcode={sltp_rc}); "
+                                f"kept initial SL={sl_val:.2f}, TP={tp_val:.2f}"
+                            )
                     self.last_error = ""
                     logger.info(
                         f"⚡ [ORDER FILLED] Ticket #{ticket_id} | {signal.strat_id} | "
                         f"{signal.direction} {lots_val} lots in {lat:.1f}ms @ {fill_price:.2f} | "
-                        f"SL: {sl_val:.2f} | TP: {tp_val:.2f} | Filling: {filling_mode}"
+                        f"SL: {final_sl:.2f} | TP: {final_tp:.2f} | Filling: {filling_mode}"
                     )
                     return ticket_id, fill_price
                 elif res.retcode == mt5.TRADE_RETCODE_INVALID_FILL:

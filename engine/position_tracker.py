@@ -489,9 +489,9 @@ class PositionTracker:
                     exit_p = pos.initial_sl
 
             self.day_closed_pnl += realized_pnl
-            if realized_r < 0:
+            if realized_r < 0 and exit_reason != "BE":
                 self.consec_losses += 1
-            elif realized_r > 0:
+            elif realized_r > 0 and exit_reason != "BE":
                 self.consec_losses = 0
 
             self._save_live_state()
@@ -689,6 +689,20 @@ class PositionTracker:
                         dur = float(row.get("duration_minutes", 0.0) or 0.0)
                     except (ValueError, TypeError):
                         dur = 0.0
+                    if dur <= 0.0:
+                        e_raw = row.get("entry_time", "")
+                        x_raw = row.get("exit_time", "")
+                        if e_raw and x_raw:
+                            try:
+                                e_dt = datetime.fromisoformat(str(e_raw))
+                                x_dt = datetime.fromisoformat(str(x_raw))
+                                if e_dt.tzinfo is None:
+                                    e_dt = e_dt.replace(tzinfo=timezone.utc)
+                                if x_dt.tzinfo is None:
+                                    x_dt = x_dt.replace(tzinfo=timezone.utc)
+                                dur = round(max(0.0, (x_dt - e_dt).total_seconds() / 60.0), 2)
+                            except (ValueError, TypeError):
+                                dur = 0.0
 
                     t_dict["entry_price"] = entry_p
                     t_dict["exit_price"] = exit_p
@@ -721,9 +735,15 @@ class PositionTracker:
                 "consec_losses": self.consec_losses,
             }
 
-        wins = sum(1 for t in trades if float(t.get("realized_r", 0)) > 0)
-        losses = sum(1 for t in trades if float(t.get("realized_r", 0)) < 0)
-        bes = sum(1 for t in trades if float(t.get("realized_r", 0)) == 0)
+        def _is_be_trade(t: Dict[str, Any]) -> bool:
+            reason = str(t.get("exit_reason", "") or "").strip().upper()
+            if reason == "BE" or reason.startswith("BE_"):
+                return True
+            return float(t.get("realized_r", 0.0) or 0.0) == 0.0
+
+        bes = sum(1 for t in trades if _is_be_trade(t))
+        wins = sum(1 for t in trades if (not _is_be_trade(t)) and float(t.get("realized_r", 0.0) or 0.0) > 0)
+        losses = sum(1 for t in trades if (not _is_be_trade(t)) and float(t.get("realized_r", 0.0) or 0.0) < 0)
         net_r = sum(float(t.get("realized_r", 0)) for t in trades)
         net_pnl = sum(float(t.get("realized_pnl", 0)) for t in trades)
         win_rate = (wins / total_trades * 100.0) if total_trades > 0 else 0.0

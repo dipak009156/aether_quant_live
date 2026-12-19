@@ -48,6 +48,7 @@ function explainLiveRule(code: string): string {
   const c = String(code || '').toUpperCase()
   if (!c || c === 'NO_PATTERN') return 'No entry pattern formed on this closed candle'
   if (c === 'READY') return 'Passed all strategy & market filters'
+  if (c.includes('STALE_BAR') || c.includes('ALREADY_EVALUATED')) return `Diagnostic scan on prior closed candle (${code})`
   if (c.includes('D1_H4_TREND_MISALIGNED')) return 'Blocked: D1 EMA8/21 or H4 EMA50 trend does not align with setup direction'
   if (c.includes('H1_MICRO_GUARD') || c.includes('H4_MICRO_GUARD') || c.includes('MICRO_SPREAD'))
     return `Blocked by Micro Guard: spread, spread/ATR (>6%), or CHOP (>=58) out of bounds (${code})`
@@ -94,10 +95,11 @@ export const EvalStepCard: React.FC<EvalStepCardProps> = ({
 
   const stratList = diag?.strategies || []
   const executedRows = stratList.filter((s) => execByStrat.has(s.id))
-  const riskBlockedRows = stratList.filter((s) => !execByStrat.has(s.id) && (s.status === 'READY' || Boolean(rejectedMap[s.id])))
+  const riskBlockedRows = stratList.filter((s) => !execByStrat.has(s.id) && Boolean(rejectedMap[s.id]))
   const filterBlockedRows = stratList.filter((s) => !execByStrat.has(s.id) && s.status !== 'READY' && s.status !== 'NO_PATTERN' && !rejectedMap[s.id])
   const waitingRows = stratList.filter((s) => !execByStrat.has(s.id) && s.status === 'NO_PATTERN' && !rejectedMap[s.id])
-  const orderedRows = [...executedRows, ...riskBlockedRows, ...filterBlockedRows, ...(showWaiting ? waitingRows : [])]
+  const readyIdleRows = stratList.filter((s) => !execByStrat.has(s.id) && s.status === 'READY' && !rejectedMap[s.id])
+  const orderedRows = [...executedRows, ...riskBlockedRows, ...readyIdleRows, ...filterBlockedRows, ...(showWaiting ? waitingRows : [])]
 
   const gates: GateCheck[] = [
     {
@@ -275,7 +277,7 @@ export const EvalStepCard: React.FC<EvalStepCardProps> = ({
                     verdictText = 'Strategy filters passed; awaiting risk / fresh-bar slot check'
                   } else if (isFilterBlocked) {
                     badgeCls = 'bg-[#f59e0b]/15 text-[#f59e0b] border-[#f59e0b]/30'
-                    badgeTxt = 'BLOCKED (FILTER)'
+                    badgeTxt = st.status.startsWith('STALE_BAR') || st.status.startsWith('ALREADY_EVALUATED') ? 'DIAGNOSTIC' : 'BLOCKED (FILTER)'
                     verdictText = explainLiveRule(st.status)
                   }
 

@@ -102,12 +102,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
         ? `D1 EMA8/21 & H4 EMA50 aligned ${d1Bias}.`
         : `D1 EMA8/21=${d1Bias} vs H4 EMA50=${h4Bias}.`
     const windowSummary = isOpt4Open
-      ? 'Opt4 time window OPEN (all 4 Opt4 Shield + 8 Hydrogen C5 bots ready).'
-      : `Opt4 Shield paused (${opt4Blackout}); Hydrogen C5 bots remain active under Micro Guard.`
+      ? 'Opt4 time window OPEN (all 4 Opt4 Shield + 10 Hydrogen C5 bots ready).'
+      : `Opt4 Shield paused (${opt4Blackout}); 10 Hydrogen C5 bots remain active under Micro Guard.`
     return `${macroSummary} ${windowSummary} ${latestEval.reason_detail || ''}`.trim()
   })()
 
-  const wins = trades.filter(t => (t.realized_r || 0) > 0)
+  const isBeTrade = (t: TradeRecord) => {
+    const reason = (t.exit_reason || '').trim().toUpperCase()
+    return reason === 'BE' || reason.startsWith('BE_') || (Number(t.realized_r) || 0) === 0
+  }
+  const wins = trades.filter(t => !isBeTrade(t) && (t.realized_r || 0) > 0)
   const netR = trades.reduce((a, t) => a + (t.realized_r || 0), 0)
   const netUsd = trades.reduce((a, t) => a + (t.realized_pnl_usd || 0), 0)
   const winRate = trades.length > 0 ? safeFixed((wins.length / trades.length) * 100, 1) : '—'
@@ -126,7 +130,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/30 uppercase">
-              {riskProfile?.total_strategies ?? 12} LOCKED ({riskProfile?.hydrogen_count ?? 8} C5 + {riskProfile?.opt4_count ?? 4} OPT4)
+              {riskProfile?.total_strategies ?? 14} LOCKED ({riskProfile?.hydrogen_count ?? 10} C5 + {riskProfile?.opt4_count ?? 4} OPT4)
             </span>
             <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-[#38bdf8]/15 text-[#38bdf8] border border-[#38bdf8]/30 uppercase">
               CAPS: {riskProfile?.max_open_positions ?? 5} OPEN · {riskProfile?.max_same_dir_positions ?? 3}/DIR · HEDGING ON
@@ -151,7 +155,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             value={riskProfile?.live_profile || 'GROWTH_MAX5'}
             dot="blue"
             valueColor="text-[#38bdf8]"
-            sub={riskProfile?.opt4_priority_first ? 'Opt4 Priority 60 > C5' : '8-Bot C5 Priority 50..43 > Opt4'}
+            sub={riskProfile?.opt4_priority_first ? 'Opt4 Priority 60 > C5' : '10-Bot C5 Priority 50..43 > Opt4'}
           />
           <Divider />
           <Stat
@@ -206,7 +210,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               label: 'D1 EMA 8 / 21 Bias',
               value: d1Bias,
               color: d1Bias === 'BULL' ? '#22c55e' : d1Bias === 'BEAR' ? '#ef4444' : '#f59e0b',
-              sub: 'Required by Opt4 & 7 C5 Bots',
+              sub: 'Required by Opt4 & 9 C5 Bots',
             },
             {
               label: 'H4 EMA50 / CHOP14',
@@ -230,7 +234,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               label: 'Opt4 Blackout Schedule',
               value: isOpt4Open ? 'OPEN' : 'PAUSED',
               color: isOpt4Open ? '#22c55e' : '#f59e0b',
-              sub: isOpt4Open ? 'All 12 AQ-Live Bots Eligible' : `${opt4Blackout} (C5 Exempt)`,
+              sub: isOpt4Open ? 'All 14 AQ-Live Bots Eligible' : `${opt4Blackout} (C5 Exempt)`,
             },
           ].map(({ label, value, color, sub }) => (
             <div key={label} className="bg-[#0a0c0f] border border-[#1e2330] rounded-md px-3 py-3 flex flex-col justify-between">
